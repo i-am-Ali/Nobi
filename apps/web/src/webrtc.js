@@ -140,11 +140,20 @@ export class CallManager {
     // Handle remote media track reception
     this.peerConnection.ontrack = (event) => {
       console.log('[WebRTC] Received remote stream track:', event.track.kind);
-      if (!this.remoteStream) {
-        this.remoteStream = new MediaStream();
-        if (this.onRemoteStream) this.onRemoteStream(this.remoteStream);
+      
+      // If streams array is provided by browser, use it directly
+      if (event.streams && event.streams[0]) {
+        this.remoteStream = event.streams[0];
+      } else {
+        if (!this.remoteStream) {
+          this.remoteStream = new MediaStream();
+        }
+        this.remoteStream.addTrack(event.track);
       }
-      this.remoteStream.addTrack(event.track);
+
+      if (this.onRemoteStream) {
+        this.onRemoteStream(this.remoteStream);
+      }
     };
 
     // Relay local ICE candidates to peer through Go broker
