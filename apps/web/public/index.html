@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Nobi | Zero-Knowledge E2EE Communication</title>
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+</head>
+<body>
+
+  <!-- App Header -->
+  <header class="app-header">
+    <div class="brand-section">
+      <div class="brand-logo">🛡️</div>
+      <div>
+        <div class="brand-title">NOBI (نوبي)</div>
+        <div class="brand-subtitle">Zero-Knowledge E2EE Ecosystem</div>
+      </div>
+    </div>
+
+    <div style="display: flex; align-items: center; gap: 16px;">
+      <div class="user-identity-badge">
+        <span class="status-dot" id="brokerStatusDot"></span>
+        <span id="currentUserLabel">Generating Identity...</span>
+      </div>
+      <button class="action-btn" id="switchUserBtn" title="Switch between Alice, Bob or custom identity">
+        🔄 Switch Profile
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Container -->
+  <div class="app-container">
+    
+    <!-- Contacts Sidebar -->
+    <aside class="contacts-sidebar">
+      <div class="sidebar-header">
+        <span class="sidebar-title">Secure Contacts</span>
+        <button class="action-btn" id="refreshContactsBtn" style="padding: 4px 8px; font-size: 11px;">
+          Refresh
+        </button>
+      </div>
+
+      <div class="contacts-list" id="contactsList">
+        <!-- Rendered dynamically -->
+      </div>
+    </aside>
+
+    <!-- Chat Area -->
+    <main class="chat-area">
+      <!-- Active Chat Header -->
+      <div class="chat-header">
+        <div class="chat-target-meta">
+          <div class="avatar" id="targetAvatar">B</div>
+          <div>
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <span id="targetUsername" style="font-weight: 700; font-size: 15px;">Select a contact</span>
+              <span class="security-badge" id="securityBadge" style="display: none;">
+                🔒 Double Ratchet E2EE
+              </span>
+            </div>
+            <span id="targetStatusText" style="font-size: 12px; color: var(--text-muted);">
+              Asynchronous X3DH Key Exchange
+            </span>
+          </div>
+        </div>
+
+        <div class="call-controls" id="callControls" style="display: none;">
+          <button class="action-btn call-voice" id="startVoiceCallBtn">
+            📞 Voice Call
+          </button>
+          <button class="action-btn call-video" id="startVideoCallBtn">
+            📹 Video Call
+          </button>
+        </div>
+      </div>
+
+      <!-- Messages Timeline -->
+      <div class="messages-timeline" id="messagesTimeline">
+        <div style="text-align: center; color: var(--text-muted); font-size: 13px; margin: auto 0;">
+          Select a contact to initiate an end-to-end encrypted session with Forward Secrecy.
+        </div>
+      </div>
+
+      <!-- Input Bar -->
+      <div class="chat-input-bar">
+        <label class="tactical-toggle" title="Apply tactical Nubian vocabulary obfuscation before AES-256 encryption">
+          <input type="checkbox" id="tacticalObfuscationCheck">
+          <span>Nubian Tactical Mode</span>
+        </label>
+
+        <div class="input-field-wrapper">
+          <input
+            type="text"
+            id="messageInput"
+            class="chat-input"
+            placeholder="Type an end-to-end encrypted message..."
+            autocomplete="off"
+          />
+        </div>
+
+        <button class="send-btn" id="sendMessageBtn">
+          Send 🔒
+        </button>
+      </div>
+    </main>
+
+  </div>
+
+  <!-- WebRTC Calling Modal -->
+  <div class="call-modal" id="callModal">
+    <div style="text-align: center; margin-bottom: 20px;">
+      <h2 id="callModalTitle" style="font-size: 20px; font-weight: 700; color: #fff;">Secure WebRTC Call</h2>
+      <p id="callModalSubtitle" style="font-size: 13px; color: var(--accent-emerald);">DTLS-SRTP Media Encryption Active</p>
+    </div>
+
+    <div class="video-grid">
+      <div class="video-box">
+        <video id="remoteVideo" autoplay playsinline></video>
+        <span class="video-label" id="remoteVideoLabel">Remote Peer</span>
+      </div>
+      <div class="video-box">
+        <video id="localVideo" autoplay playsinline muted></video>
+        <span class="video-label">You (Local)</span>
+      </div>
+    </div>
+
+    <div class="call-bar">
+      <button class="call-btn control" id="toggleMicBtn" title="Toggle Microphone">🎤</button>
+      <button class="call-btn control" id="toggleCamBtn" title="Toggle Camera">📷</button>
+      <button class="call-btn end" id="hangupCallBtn" title="Hang Up">🛑</button>
+    </div>
+  </div>
+
+  <script type="module" src="/src/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+{
+  "name": "@nobi/web",
+  "version": "0.1.0",
+  "description": "Nobi E2EE Cross-Platform Client - Messaging, WebRTC Calling, and On-Device AI Shield",
+  "type": "module",
+  "scripts": {
+    "dev": "node server.js",
+    "start": "node server.js"
+  },
+  "dependencies": {},
+  "devDependencies": {}
+}
