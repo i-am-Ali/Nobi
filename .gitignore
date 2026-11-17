@@ -1,0 +1,57 @@
+# Environment Variables & Secrets (NEVER COMMIT)
+*.env
+*.env.*
+!.env.example
+*.pem
+*.key
+*.cert
+*.pfx
+
+# Operating System Files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# IDE & Editor Files
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+.idea/
+*.swp
+*.swo
+
+# Node & Frontend Build (apps/web)
+node_modules/
+dist/
+build/
+.next/
+out/
+.turbo/
+.cache/
+*.tsbuildinfo
+
+# Go Backend Build (services/broker)
+services/broker/bin/
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+go.work
+
+# Rust & Tauri Builds
+target/
+src-tauri/target/
+
+# Local Database & Storage
+*.sqlite
+*.sqlite3
+*.db
+docker-data/
+minio-data/
+
+# Testing & Coverage
+coverage/
+*.lcov
