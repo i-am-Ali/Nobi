@@ -1,0 +1,21 @@
+{
+  "name": "@nobi/crypto",
+  "version": "0.1.0",
+  "description": "The Nubian Cryptographic Core - Zero-Knowledge E2EE primitives (X3DH, Double Ratchet, AES-256-GCM)",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "scripts": {
+    "test": "node --test test/**/*.test.js"
+  },
+  "keywords": [
+    "e2ee",
+    "encryption",
+    "x3dh",
+    "double-ratchet",
+    "signal-protocol",
+    "zero-knowledge"
+  ],
+  "author": "Nobi Team",
+  "license": "MIT"
+}
