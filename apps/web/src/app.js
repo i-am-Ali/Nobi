@@ -24,8 +24,9 @@ import {
   decodeNubianTacticalHints
 } from './ai-shield.js';
 
-const BROKER_HTTP = 'http://localhost:8080';
-const BROKER_WS = 'ws://localhost:8080/ws';
+const BROKER_HOST = window.location.hostname || 'localhost';
+const BROKER_HTTP = `http://${BROKER_HOST}:8080`;
+const BROKER_WS = `ws://${BROKER_HOST}:8080/ws`;
 
 class NobiApp {
   constructor() {
@@ -184,11 +185,21 @@ class NobiApp {
     this.callManager = new CallManager({
       onLocalStream: (stream) => {
         this.localVideo.srcObject = stream;
-        this.localVideo.play().catch(() => {});
+        this.localVideo.play().catch(e => console.warn('[WebRTC] Local video play error:', e));
       },
       onRemoteStream: (stream) => {
+        console.log('[WebRTC] Attaching remote stream to video element, tracks:', stream.getTracks().map(t => t.kind));
         this.remoteVideo.srcObject = stream;
-        this.remoteVideo.play().catch(e => console.warn('[WebRTC] Autoplay play error:', e));
+        
+        // Ensure browser autoplay policy does not block video rendering
+        const playPromise = this.remoteVideo.play();
+        if (playPromise !== undefined) {
+          playPromise.catch((err) => {
+            console.warn('[WebRTC] Autoplay blocked, muting to allow visual feed:', err);
+            this.remoteVideo.muted = true;
+            this.remoteVideo.play();
+          });
+        }
       },
       onCallStateChange: (state) => {
         console.log('[WebRTC State Change]:', state);

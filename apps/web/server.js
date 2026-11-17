@@ -57,9 +57,10 @@ const server = http.createServer((req, res) => {
   });
 });
 
-server.listen(PORT, () => {
+server.listen(PORT, '0.0.0.0', () => {
   console.log(`\n==================================================`);
   console.log(`  🛡️  NOBI WEB & DESKTOP CLIENT                   `);
-  console.log(`  🚀  URL: http://localhost:${PORT}                `);
+  console.log(`  🚀  Local URL:   http://localhost:${PORT}        `);
+  console.log(`  📱  Network URL: http://192.168.1.3:${PORT}      `);
   console.log(`==================================================\n`);
 });
