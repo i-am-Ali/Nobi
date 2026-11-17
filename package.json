@@ -1,0 +1,11 @@
+{
+  "name": "nobi-monorepo",
+  "version": "0.1.0",
+  "description": "Nobi - Zero-Knowledge E2EE Platform with Voice/Video Calling and AI Shield",
+  "private": true,
+  "scripts": {
+    "test:crypto": "node --test packages/crypto/test/**/*.test.js",
+    "start:client": "node apps/web/server.js",
+    "start:broker": "powershell -Command \"cd services/broker; go run cmd/server/main.go\""
+  }
+}
