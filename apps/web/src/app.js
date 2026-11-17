@@ -30,7 +30,7 @@ const BROKER_WS = 'ws://localhost:8080/ws';
 class NobiApp {
   constructor() {
     this.currentUser = null;
-    this.localCryptoKeys = null; // Identity, SPK, OPKs
+    this.localCryptoKeys = null;
     this.ws = null;
     this.contacts = [];
     this.activeContact = null;
@@ -88,16 +88,9 @@ class NobiApp {
 
   async start() {
     try {
-      // 1. Generate or load user identity
       await this.initIdentity();
-
-      // 2. Setup WebRTC call manager
       this.initWebRTC();
-
-      // 3. Connect to Go WebSocket broker
       this.connectWebSocket();
-
-      // 4. Fetch contact list
       await this.fetchContacts();
     } catch (err) {
       console.error('[App] Startup error:', err);
@@ -107,22 +100,25 @@ class NobiApp {
   }
 
   async initIdentity() {
-    let savedUsername = localStorage.getItem('nobi_username');
-    if (!savedUsername) {
-      // Pick a default identity (Alice for tab 1, or prompt)
-      savedUsername = prompt('Choose Nobi Identity (e.g. alice, bob, or your name):', 'alice') || 'alice';
-      localStorage.setItem('nobi_username', savedUsername.trim().toLowerCase());
+    // 1. Check URL query params first (e.g. ?user=alice or ?user=bob)
+    // 2. Fall back to sessionStorage (isolated per browser window/tab)
+    const urlParams = new URLSearchParams(window.location.search);
+    let username = urlParams.get('user') || sessionStorage.getItem('nobi_username');
+
+    if (!username) {
+      username = prompt('Choose Nobi Identity (e.g. alice, bob, or your name):', 'alice') || 'alice';
+      sessionStorage.setItem('nobi_username', username.trim().toLowerCase());
     }
 
-    const username = savedUsername.trim().toLowerCase();
-    this.currentUserLabel.textContent = `Generating Keys for ${username}...`;
+    username = username.trim().toLowerCase();
+    this.currentUserLabel.textContent = `Generating Keys for @${username}...`;
 
-    // 1. Generate cryptographic keys
+    // 1. Generate cryptographic keys for this identity
     const identityKeyPair = await generateKeyPair();
     const bundle = await generatePreKeyBundle(identityKeyPair, 5);
     this.localCryptoKeys = bundle.localKeys;
 
-    // 2. Register with Go broker REST API
+    // 2. Register identity on Go broker
     const regRes = await fetch(`${BROKER_HTTP}/api/v1/auth/register`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -133,7 +129,7 @@ class NobiApp {
     });
 
     if (regRes.status === 409) {
-      // User already registered on broker, fetch user list to get ID
+      // User exists on broker, find matching record
       const usersRes = await fetch(`${BROKER_HTTP}/api/v1/users`);
       const allUsers = await usersRes.json();
       this.currentUser = allUsers.find(u => u.username === username);
@@ -142,7 +138,7 @@ class NobiApp {
       this.currentUser = regData.user;
     }
 
-    // 3. Upload public pre-key bundle to broker
+    // 3. Upload fresh pre-key bundle for this session
     await fetch(`${BROKER_HTTP}/api/v1/keys/prekeys`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -175,8 +171,12 @@ class NobiApp {
     };
 
     this.ws.onmessage = async (event) => {
-      const envelope = JSON.parse(event.data);
-      await this.handleIncomingEnvelope(envelope);
+      try {
+        const envelope = JSON.parse(event.data);
+        await this.handleIncomingEnvelope(envelope);
+      } catch (err) {
+        console.error('[WebSocket] Message parse error:', err);
+      }
     };
   }
 
@@ -184,9 +184,11 @@ class NobiApp {
     this.callManager = new CallManager({
       onLocalStream: (stream) => {
         this.localVideo.srcObject = stream;
+        this.localVideo.play().catch(() => {});
       },
       onRemoteStream: (stream) => {
         this.remoteVideo.srcObject = stream;
+        this.remoteVideo.play().catch(e => console.warn('[WebRTC] Autoplay play error:', e));
       },
       onCallStateChange: (state) => {
         console.log('[WebRTC State Change]:', state);
@@ -197,7 +199,9 @@ class NobiApp {
         }
       },
       sendSignal: (signal) => {
-        this.ws.send(JSON.stringify(signal));
+        if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+          this.ws.send(JSON.stringify(signal));
+        }
       }
     });
   }
@@ -218,7 +222,7 @@ class NobiApp {
     if (this.contacts.length === 0) {
       this.contactsList.innerHTML = `
         <div style="padding: 16px; font-size: 12px; color: var(--text-muted); text-align: center;">
-          No other peers online yet.<br>Open a second browser tab as "bob" to test!
+          No other peers online yet.<br>Open a second browser window as "bob" to test!
         </div>
       `;
       return;
@@ -252,9 +256,7 @@ class NobiApp {
     this.securityBadge.style.display = 'inline-flex';
     this.callControls.style.display = 'flex';
 
-    // Clear messages view
-    this.messagesTimeline.innerHTML = '';
-    this.appendSystemNotice(`🔒 End-to-End Encrypted session established with @${contact.username}. Authenticated with AES-256-GCM.`);
+    this.appendSystemNotice(`🔒 End-to-End Encrypted session with @${contact.username}. Authenticated with AES-256-GCM.`);
   }
 
   async getOrCreateSession(recipientId) {
@@ -262,14 +264,12 @@ class NobiApp {
       return this.sessions.get(recipientId);
     }
 
-    // Fetch recipient's public pre-key bundle from Go broker
     const res = await fetch(`${BROKER_HTTP}/api/v1/keys/${recipientId}`);
     if (!res.ok) {
       throw new Error(`Recipient pre-key bundle not found on broker`);
     }
     const publicBundle = await res.json();
 
-    // Alice initiates session using X3DH
     const handshake = await initiateSession(this.localCryptoKeys.identity, publicBundle);
     const bobSignedPreKeyPublic = await importPublicKey(publicBundle.signedPreKey);
     const session = await DoubleRatchetSession.initAlice(handshake.rootKey, bobSignedPreKeyPublic);
@@ -283,7 +283,6 @@ class NobiApp {
     const rawText = this.messageInput.value.trim();
     if (!rawText || !this.activeContact) return;
 
-    // Apply optional Nubian Tactical Lexicon
     let processedText = rawText;
     if (this.tacticalCheck.checked) {
       processedText = applyNubianTacticalObfuscation(rawText);
@@ -292,10 +291,8 @@ class NobiApp {
     try {
       const session = await this.getOrCreateSession(this.activeContact.id);
 
-      // Encrypt message under Double Ratchet state
       const packet = await session.encrypt(processedText);
 
-      // Transmit blind envelope over WebSocket
       const envelope = {
         type: 'message',
         recipientId: this.activeContact.id,
@@ -303,12 +300,11 @@ class NobiApp {
         payload: packet
       };
 
-      // Alice only needs to send handshakeHeader on the first message
+      // Alice only transmits handshakeHeader on the first message
       session.handshakeHeader = null;
 
       this.ws.send(JSON.stringify(envelope));
 
-      // Append outgoing message to UI
       this.appendMessage({
         isOutgoing: true,
         text: rawText,
@@ -326,9 +322,13 @@ class NobiApp {
   }
 
   async handleIncomingEnvelope(envelope) {
-    // Handle WebRTC Signaling
+    console.log('[Envelope Received]:', envelope.type, 'from:', envelope.senderId);
+
+    // 1. WebRTC Signaling Handlers
     if (envelope.type === 'call_offer') {
-      const accept = confirm(`Incoming video call from @${envelope.senderId.slice(0, 8)}! Accept?`);
+      const sender = this.contacts.find(c => c.id === envelope.senderId);
+      const name = sender ? sender.username : envelope.senderId.slice(0, 8);
+      const accept = confirm(`Incoming P2P video call from @${name}! Accept?`);
       if (accept) {
         await this.callManager.handleIncomingOffer(envelope.senderId, envelope.payload);
       }
@@ -349,31 +349,42 @@ class NobiApp {
       return;
     }
 
-    // Handle E2EE Text Message
+    // 2. Real-Time Presence Handlers
+    if (envelope.type === 'presence') {
+      await this.fetchContacts();
+      return;
+    }
+
+    // 3. E2EE Text Message Handlers
     if (envelope.type === 'message') {
       try {
         let session = this.sessions.get(envelope.senderId);
 
-        // If this is Bob receiving Alice's initial message
-        if (!session && envelope.handshakeHeader) {
+        // If recipient has no active session yet, derive it via X3DH handshake header
+        if ((!session || !session.recvChainKey) && envelope.handshakeHeader) {
+          console.log('[Crypto] Receiving X3DH handshake from peer:', envelope.senderId);
           const bobSessionResult = await receiveSession(this.localCryptoKeys, envelope.handshakeHeader);
           session = await DoubleRatchetSession.initBob(bobSessionResult.rootKey, this.localCryptoKeys.signedPreKey);
           this.sessions.set(envelope.senderId, session);
         }
 
         if (!session) {
-          console.error('[Chat] No session found to decrypt message');
+          console.error('[Crypto] No session available to decrypt message from:', envelope.senderId);
           return;
         }
 
         // Decrypt ciphertext envelope with Double Ratchet
         const decryptedPlaintext = await session.decrypt(envelope.payload);
-
-        // Decode any Nubian Tactical Hints
         const decodedPlaintext = decodeNubianTacticalHints(decryptedPlaintext);
-
-        // Run On-Device AI Threat Scanner
         const threatAnalysis = analyzeThreatLevel(decryptedPlaintext);
+
+        // Ensure contact is active/focused if not already
+        if (!this.activeContact || this.activeContact.id !== envelope.senderId) {
+          const senderContact = this.contacts.find(c => c.id === envelope.senderId);
+          if (senderContact) {
+            this.selectContact(senderContact);
+          }
+        }
 
         this.appendMessage({
           isOutgoing: false,
@@ -447,8 +458,10 @@ class NobiApp {
   promptUserSwitch() {
     const name = prompt('Enter identity username (e.g. alice or bob):');
     if (name) {
-      localStorage.setItem('nobi_username', name.trim().toLowerCase());
-      window.location.reload();
+      sessionStorage.setItem('nobi_username', name.trim().toLowerCase());
+      const url = new URL(window.location.href);
+      url.searchParams.set('user', name.trim().toLowerCase());
+      window.location.href = url.toString();
     }
   }
 
