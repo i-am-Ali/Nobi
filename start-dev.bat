@@ -11,10 +11,14 @@ echo [2/2] Starting Nobi Web Client on http://localhost:3000 ...
 start "Nobi Web Client" cmd /k "node apps/web/server.js"
 
 timeout /t 2 /nobreak >nul
-echo Opening Nobi in your browser...
-start http://localhost:3000
+echo Opening Alice in Browser ...
+start http://localhost:3000/?user=alice
+
+timeout /t 1 /nobreak >nul
+echo Opening Bob in Browser ...
+start http://localhost:3000/?user=bob
 
 echo ==================================================
 echo Nobi is live!
-echo Open a normal window and an Incognito window to chat between Alice and Bob!
+echo Alice and Bob windows are open side-by-side!
 echo ==================================================
